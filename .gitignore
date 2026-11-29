@@ -1,0 +1,19 @@
+# IDE / editor
+.idea/
+.vscode/
+
+# macOS
+.DS_Store
+
+# Claude
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.claude.json
+.mcp.json
+
+# Material da disciplina e entregas (não fazem parte do site)
+*.pdf
+
+# Capturas de tela da entrega (ficam só no computador)
+prints/

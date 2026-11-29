@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mãos que Semeiam | ONG comunitária na Zona Norte do Rio</title>
+  <meta name="description" content="ONG de bairro que monta cestas básicas e kits escolares para famílias da Vila Esperança, na Zona Norte do Rio. Doe, seja voluntário e acompanhe a campanha do mês.">
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1F4D33">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <!-- Passo 4.1: fontes personalizadas (Google Fonts) -->
+  <!-- Bricolage Grotesque: títulos com cara de letreiro pintado à mão -->
+  <!-- Atkinson Hyperlegible Next: texto corrido, desenhada para máxima legibilidade -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,600..800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Passo 4.1: paleta da ONG no lugar das cores padrão do Tailwind -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            folha:   { DEFAULT: '#1F4D33', claro: '#D6E8D4' }, // verde principal
+            broto:   '#2F7A40',                                // verde de apoio
+            cimento: '#EEF0EA',                                // fundo neutro
+            tinta:   { DEFAULT: '#16241B', suave: '#4A5A4F' }, // textos
+            milho:   '#F3C63F'                                 // destaque da campanha
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Atkinson Hyperlegible Next', system-ui, sans-serif; }
+    .letreiro {
+      font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+      font-stretch: 78%;
+      letter-spacing: -0.01em;
+    }
+    /* Nível de cada cesta enche de baixo para cima */
+    .nivel-cesta {
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+      transition: transform 0.5s ease-out;
+    }
+    /* Modal de inscrição: sobe e o fundo escurece suavemente */
+    dialog[open] { animation: surgir 0.2s ease-out; }
+    dialog[open]::backdrop { animation: escurecer 0.2s ease-out; }
+    @keyframes surgir { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
+    @keyframes escurecer { from { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .nivel-cesta { transition: none; }
+      dialog[open], dialog[open]::backdrop { animation: none; }
+    }
+    [v-cloak] { display: none; }
+  </style>
+</head>
+<body class="bg-cimento text-tinta antialiased">
+  <!-- Acessibilidade: pular direto para o conteúdo -->
+  <a href="#conteudo"
+     class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 rounded-md bg-folha px-4 py-2 font-bold text-white focus:outline-none focus:ring-4 focus:ring-milho">
+    Pular para o conteúdo
+  </a>
+
+  <div id="app" v-cloak>
+    <!-- Aviso de modo offline -->
+    <p v-if="!online" role="status"
+       class="bg-milho px-4 py-2 text-center font-bold text-tinta">
+      Você está sem internet. O app continua funcionando com o que já foi salvo.
+    </p>
+
+    <!-- Cabeçalho com logotipo e menu responsivo -->
+    <header class="border-b border-folha/15 bg-white">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
+        <a href="#inicio"
+           class="mr-auto flex items-center gap-3 rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-milho">
+          <img src="icons/icon-192.png" alt="" width="44" height="44" class="h-11 w-11 rounded-lg">
+          <span class="letreiro text-2xl font-extrabold leading-none text-folha">Mãos que Semeiam</span>
+        </a>
+
+        <div class="flex items-center gap-2 md:order-last">
+          <button v-if="podeInstalar" type="button" @click="instalar"
+                  class="rounded-lg border-2 border-folha px-3 py-1.5 font-bold text-folha hover:bg-folha hover:text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-milho">
+            Instalar app
+          </button>
+          <button type="button"
+                  class="inline-flex items-center gap-2 rounded-lg bg-folha px-3 py-2 font-bold text-white hover:bg-broto focus:outline-none focus-visible:ring-4 focus-visible:ring-milho md:hidden"
+                  @click="menuAberto = !menuAberto"
+                  :aria-expanded="menuAberto.toString()"
+                  aria-controls="menu-principal">
+            <span aria-hidden="true">☰</span> Menu
+          </button>
+        </div>
+
+        <nav aria-label="Navegação principal" class="w-full md:w-auto"
+             :class="menuAberto ? 'block' : 'hidden md:block'">
+          <ul id="menu-principal" class="flex flex-col gap-1 md:flex-row md:gap-1">
+            <li v-for="link in links" :key="link.href">
+              <a :href="link.href" @click="menuAberto = false"
+                 class="block rounded-lg px-3 py-2 font-bold text-folha hover:bg-cimento focus:outline-none focus-visible:ring-4 focus-visible:ring-milho">
+                {{ link.texto }}
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="conteudo" tabindex="-1" class="focus:outline-none">
+      <!-- Abertura -->
+      <section id="inicio" aria-labelledby="titulo-inicio" class="bg-white">
+        <div class="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-2 md:items-center md:py-16">
+          <div>
+            <h1 id="titulo-inicio" class="letreiro text-5xl font-extrabold leading-[0.95] text-folha sm:text-6xl lg:text-7xl">
+              Comida na mesa, criança na escola.
+            </h1>
+            <p class="mt-6 max-w-prose text-lg leading-relaxed text-tinta-suave">
+              Somos vizinhos da Vila Esperança, na Zona Norte do Rio. Toda semana montamos cestas básicas
+              e kits escolares para as famílias do bairro, com as doações que chegam e com quem tem algumas
+              horas para ajudar.
+            </p>
+            <div class="mt-8 flex flex-wrap gap-3">
+              <a href="#campanha"
+                 class="rounded-lg bg-folha px-5 py-3 font-bold text-white hover:bg-broto focus:outline-none focus-visible:ring-4 focus-visible:ring-milho">
+                Doar para a campanha
+              </a>
+              <a href="#voluntarios"
+                 class="rounded-lg border-2 border-folha px-5 py-3 font-bold text-folha hover:bg-cimento focus:outline-none focus-visible:ring-4 focus-visible:ring-milho">
+                Quero ser voluntário
+              </a>
+            </div>
+          </div>
+          <img src="img/comunidade.png" width="1200" height="900"
+               alt="Ilustração de casas no morro, com caixas d'água azuis, um caixote de alimentos e um broto em primeiro plano"
+               class="h-auto w-full rounded-2xl">
+        </div>
+      </section>
+
+      <!-- Campanha (cenário A: ONG) -->
+      <section id="campanha" aria-labelledby="titulo-campanha" class="bg-folha text-white">
+        <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
+          <h2 id="titulo-campanha" class="letreiro text-4xl font-extrabold leading-none sm:text-5xl">
+            Campanha Cesta Cheia de novembro
+          </h2>
+          <p class="mt-4 max-w-prose text-lg text-folha-claro">
+            Cada {{ formatar(valorCesta) }} vira uma cesta básica completa. A meta é fechar
+            {{ totalCestas }} cestas até o fim do mês.
+          </p>
+
+          <p class="letreiro mt-8 text-3xl font-bold sm:text-4xl">
+            <span class="text-milho">{{ formatar(doacoes) }}</span>
+            arrecadados de {{ formatar(meta) }}
+          </p>
+
+          <!-- As 10 cestas da meta: cada uma enche a cada R$ 60 -->
+          <ul class="mt-6 grid max-w-3xl grid-cols-5 gap-3 sm:grid-cols-10" aria-hidden="true">
+            <li v-for="n in totalCestas" :key="n">
+              <svg viewBox="0 0 48 48" class="h-auto w-full">
+                <defs>
+                  <clipPath :id="'cesta-' + n"><path d="M5 19h38l-4.5 23h-29z" /></clipPath>
+                </defs>
+                <path d="M15 19C15 7 33 7 33 19" fill="none" stroke="#D6E8D4" stroke-width="2.5" stroke-linecap="round" />
+                <path d="M5 19h38l-4.5 23h-29z" fill="#2F7A40" />
+                <rect x="0" y="19" width="48" height="23" fill="#F3C63F" class="nivel-cesta"
+                      :clip-path="'url(#cesta-' + n + ')'"
+                      :style="{ transform: 'scaleY(' + preenchimento(n) + ')' }" />
+                <path d="M5 19h38l-4.5 23h-29z" fill="none" stroke="#D6E8D4" stroke-width="2.5" stroke-linejoin="round" />
+              </svg>
+            </li>
+          </ul>
+          <p class="mt-4 max-w-prose text-lg" role="status">{{ resumoCampanha }}</p>
+
+          <div class="mt-8 flex flex-wrap gap-3">
+            <button type="button" @click="doar(10)"
+                    class="rounded-lg bg-milho px-5 py-3 font-bold text-tinta hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-white">
+              Doar R$ 10
+            </button>
+            <button type="button" @click="doar(60)"
+                    class="rounded-lg bg-milho px-5 py-3 font-bold text-tinta hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-white">
+              Doar uma cesta (R$ 60)
+            </button>
+            <button type="button" @click="zerar"
+                    class="rounded-lg border-2 border-folha-claro px-5 py-3 font-bold text-white hover:bg-white/10 focus:outline-none focus-visible:ring-4 focus-visible:ring-milho">
+              Zerar simulação
+            </button>
+          </div>
+
+          <!-- Passo 4.2: botão de agradecimento no final da campanha -->
+          <div class="mt-10 border-t border-folha-claro/30 pt-8">
+            <p class="max-w-prose text-folha-claro">Já doou pelo Pix ou deixou alimentos na sede? Avise a gente.</p>
+            <button type="button"
+                    @click="agradecer = !agradecer"
+                    class="mt-4 inline-flex items-center gap-2 rounded-lg px-5 py-3 font-bold focus:outline-none focus-visible:ring-4 focus-visible:ring-milho"
+                    :class="agradecer ? 'bg-milho text-tinta' : 'bg-white text-folha hover:bg-folha-claro'">
+              <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
+              </svg>
+              {{ agradecer ? 'Obrigado pela ajuda!' : 'Enviar agradecimento' }}
+            </button>
+            <p class="sr-only" role="status">{{ agradecer ? 'Obrigado pela ajuda!' : '' }}</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Necessidades prioritárias -->
+      <section id="necessidades" aria-labelledby="titulo-necessidades">
+        <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:py-16 lg:grid-cols-2 lg:items-start">
+          <div>
+            <h2 id="titulo-necessidades" class="letreiro text-4xl font-extrabold leading-none text-folha sm:text-5xl">
+              O que está faltando
+            </h2>
+            <p class="mt-4 max-w-prose text-lg text-tinta-suave">
+              Marque o que já chegou na sede. A equipe revisa a lista toda segunda-feira.
+            </p>
+
+            <fieldset class="mt-6">
+              <legend class="sr-only">Itens já arrecadados</legend>
+              <ul class="divide-y divide-folha/15 rounded-xl border border-folha/15 bg-white">
+                <li v-for="item in itens" :key="item.id" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+                  <input type="checkbox" :id="'item-' + item.id" v-model="item.ok"
+                         class="h-6 w-6 shrink-0 accent-folha"
+                         :aria-describedby="'prioridade-' + item.id">
+                  <label :for="'item-' + item.id" class="flex-1 basis-48 text-lg font-bold"
+                         :class="item.ok ? 'text-tinta-suave line-through' : 'text-tinta'">
+                    {{ item.nome }}
+                  </label>
+                  <!-- No celular o selo desce para baixo do nome, alinhado com ele -->
+                  <span :id="'prioridade-' + item.id"
+                        class="ml-10 rounded-full px-3 py-0.5 text-sm font-bold sm:ml-0"
+                        :class="item.prioridade === 'alta' ? 'bg-milho text-tinta' : 'bg-folha-claro text-folha'">
+                    Prioridade {{ item.prioridade }}
+                  </span>
+                </li>
+              </ul>
+            </fieldset>
+            <p class="mt-4 text-lg font-bold text-folha" role="status">
+              {{ itensArrecadados }} de {{ itens.length }} itens já arrecadados
+            </p>
+          </div>
+
+          <figure class="max-w-xl lg:max-w-none">
+            <img src="img/cesta.png" width="800" height="450" loading="lazy"
+                 alt="Ilustração dos itens de uma cesta básica enfileirados: saco de arroz, pacote de feijão, garrafa de óleo, macarrão e caixa de leite"
+                 class="h-auto w-full rounded-2xl">
+            <figcaption class="mt-3 text-tinta-suave">
+              O que vai em cada cesta: arroz, feijão, óleo, macarrão e leite.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- Voluntários -->
+      <section id="voluntarios" aria-labelledby="titulo-voluntarios" class="bg-white">
+        <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-2 md:py-16">
+          <div>
+            <svg class="h-12 w-12 text-broto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.05 4.575a1.575 1.575 0 1 0-3.15 0v3m3.15-3v-1.5a1.575 1.575 0 0 1 3.15 0v1.5m-3.15 0 .075 5.925m3.075.75V4.575m0 0a1.575 1.575 0 0 1 3.15 0V15M6.9 7.575a1.575 1.575 0 1 0-3.15 0v8.175a6.75 6.75 0 0 0 6.75 6.75h2.018a5.25 5.25 0 0 0 3.712-1.538l1.732-1.732a5.25 5.25 0 0 0 1.538-3.712l.003-2.024a.668.668 0 0 1 .198-.471 1.575 1.575 0 1 0-2.228-2.228 3.818 3.818 0 0 0-1.12 2.687M6.9 7.575V12m6.27 4.318A4.49 4.49 0 0 1 16.35 15m.002 0h-.002" />
+            </svg>
+            <h2 id="titulo-voluntarios" class="letreiro mt-4 text-4xl font-extrabold leading-none text-folha sm:text-5xl">
+              Seja voluntário
+            </h2>
+            <p class="mt-4 max-w-prose text-lg text-tinta-suave">
+              {{ totalVoluntarios }} vizinhos estão ajudando neste mês. Não precisa de experiência:
+              a gente explica tudo no primeiro dia.
+            </p>
+            <!-- Um único botão: o foco volta para ele quando o modal fecha -->
+            <button type="button" ref="botaoVoluntario"
+                    @click="souVoluntario ? cancelarInscricao() : abrirInscricao()"
+                    :aria-haspopup="souVoluntario ? null : 'dialog'"
+                    class="mt-6 rounded-lg px-5 py-3 font-bold focus:outline-none focus-visible:ring-4 focus-visible:ring-milho"
+                    :class="souVoluntario ? 'border-2 border-folha text-folha hover:bg-cimento' : 'bg-folha text-white hover:bg-broto'">
+              {{ souVoluntario ? 'Cancelar inscrição' : 'Quero ser voluntário' }}
+            </button>
+            <!-- A região "status" fica sempre na página para o leitor de tela anunciar a mudança -->
+            <div role="status" class="mt-4">
+              <div v-if="souVoluntario" class="flex gap-3 rounded-xl bg-cimento p-4">
+                <svg class="h-7 w-7 shrink-0 text-broto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                </svg>
+                <div>
+                  <p class="font-bold text-folha">Inscrição feita, {{ primeiroNome }}!</p>
+                  <p class="mt-1 text-tinta">
+                    Te esperamos no sábado, às 9h, na sede. Se precisar, a equipe liga para
+                    <span class="whitespace-nowrap font-bold">{{ voluntario.telefone }}</span>.
+                  </p>
+                </div>
+              </div>
+              <p v-else-if="inscricaoCancelada" class="font-bold text-tinta-suave">
+                Inscrição cancelada. Quando quiser voltar, é só se inscrever de novo.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-xl font-bold text-folha">Quando a gente se encontra</h3>
+            <ul class="mt-4 divide-y divide-folha/15 border-y border-folha/15">
+              <li v-for="turno in turnos" :key="turno.dia" class="py-4">
+                <p class="font-bold text-tinta">{{ turno.dia }}</p>
+                <p class="text-tinta-suave">{{ turno.atividade }}</p>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Contato -->
+      <section id="contato" aria-labelledby="titulo-contato">
+        <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
+          <h2 id="titulo-contato" class="letreiro text-4xl font-extrabold leading-none text-folha sm:text-5xl">
+            Onde entregar doações
+          </h2>
+          <address class="mt-8 grid gap-6 not-italic sm:grid-cols-2">
+            <div class="flex gap-3">
+              <svg class="h-7 w-7 shrink-0 text-broto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+              </svg>
+              <p class="text-lg">
+                <strong class="block text-folha">Sede da ONG</strong>
+                Rua das Acácias, 120, Vila Esperança<br>
+                Rio de Janeiro, RJ
+              </p>
+            </div>
+            <div class="flex gap-3">
+              <svg class="h-7 w-7 shrink-0 text-broto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+              </svg>
+              <p class="text-lg">
+                <strong class="block text-folha">Horário</strong>
+                Segunda a sábado, das 9h às 17h
+              </p>
+            </div>
+          </address>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bg-folha text-folha-claro">
+      <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <p class="letreiro text-2xl font-extrabold text-white">Mãos que Semeiam</p>
+        <p class="mt-2 max-w-prose">
+          ONG fictícia criada para o Projeto de Extensão em Web Front-end da UniCarioca, 2026.
+          Desenvolvido por Wallace Campista Rocha.
+        </p>
+      </div>
+    </footer>
+
+    <!-- Modal de inscrição de voluntário.
+         O <dialog> nativo já prende o foco dentro dele, fecha com Esc e escurece o fundo. -->
+    <dialog ref="dialogo" aria-labelledby="titulo-inscricao" aria-describedby="descricao-inscricao"
+            @close="aoFecharInscricao" @click="fecharSeClicouFora"
+            class="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-tinta shadow-2xl backdrop:bg-tinta/70">
+      <form @submit.prevent="confirmarInscricao" novalidate class="p-6 sm:p-8">
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <svg class="h-10 w-10 shrink-0 text-broto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z" />
+            </svg>
+            <h2 id="titulo-inscricao" class="letreiro text-3xl font-extrabold leading-none text-folha">
+              Quero ajudar
+            </h2>
+          </div>
+          <button type="button" @click="fecharInscricao" aria-label="Fechar"
+                  class="-mr-2 -mt-2 rounded-lg p-2 text-tinta-suave hover:bg-cimento hover:text-tinta focus:outline-none focus-visible:ring-4 focus-visible:ring-milho">
+            <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <p id="descricao-inscricao" class="mt-4 text-tinta-suave">
+          Deixe seu nome e um telefone. A equipe liga para combinar o seu primeiro sábado na sede.
+        </p>
+
+        <label for="voluntario-nome" class="mt-6 block font-bold">Nome</label>
+        <input id="voluntario-nome" ref="campoNome" type="text" autocomplete="name" required autofocus
+               v-model="formulario.nome"
+               :aria-invalid="erroNome ? 'true' : null"
+               :aria-describedby="erroNome ? 'erro-nome' : null"
+               class="mt-2 w-full rounded-lg border-2 bg-white px-3 py-2.5 text-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-milho"
+               :class="erroNome ? 'border-red-700' : 'border-folha/30 focus:border-folha'">
+        <p v-if="erroNome" id="erro-nome" class="mt-1 font-bold text-red-700">{{ erroNome }}</p>
+
+        <label for="voluntario-telefone" class="mt-5 block font-bold">Telefone com DDD</label>
+        <input id="voluntario-telefone" ref="campoTelefone" type="tel" inputmode="numeric" autocomplete="tel-national" required
+               placeholder="(21) 99999-9999"
+               :value="formulario.telefone" @input="mascararTelefone"
+               :aria-invalid="erroTelefone ? 'true' : null"
+               :aria-describedby="erroTelefone ? 'erro-telefone' : null"
+               class="mt-2 w-full rounded-lg border-2 bg-white px-3 py-2.5 text-lg placeholder:text-tinta-suave focus:outline-none focus-visible:ring-4 focus-visible:ring-milho"
+               :class="erroTelefone ? 'border-red-700' : 'border-folha/30 focus:border-folha'">
+        <p v-if="erroTelefone" id="erro-telefone" class="mt-1 font-bold text-red-700">{{ erroTelefone }}</p>
+
+        <p class="mt-5 text-sm text-tinta-suave">
+          Projeto acadêmico: seus dados ficam salvos só neste aparelho.
+        </p>
+
+        <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button type="button" @click="fecharInscricao"
+                  class="rounded-lg border-2 border-folha px-5 py-3 font-bold text-folha hover:bg-cimento focus:outline-none focus-visible:ring-4 focus-visible:ring-milho">
+            Voltar
+          </button>
+          <button type="submit"
+                  class="rounded-lg bg-folha px-5 py-3 font-bold text-white hover:bg-broto focus:outline-none focus-visible:ring-4 focus-visible:ring-milho">
+            Confirmar inscrição
+          </button>
+        </div>
+      </form>
+    </dialog>
+  </div>
+
+  <!-- Vue 3 (CDN, produção) -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <!-- App -->
+  <script src="main.js"></script>
+
+  <!-- Registro do Service Worker (PWA) -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js');
+      });
+    }
+  </script>
+</body>
+</html>
